@@ -1,0 +1,1894 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>StudyFlow — Minimalist University Study Tracker</title>
+
+  <!-- PWA & Mobile Web App Meta Tags -->
+  <meta name="theme-color" content="#F9FAFB" id="meta-theme-color" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="StudyFlow" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="description" content="Minimalist university study session and mock test tracker with local persistence." />
+
+  <!-- Inline Web App Manifest Data URI -->
+  <link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22StudyFlow%22%2C%22short_name%22%3A%22StudyFlow%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23F9FAFB%22%2C%22theme_color%22%3A%22%23111827%22%2C%22icons%22%3A%5B%7B%22src%22%3A%22data%3Aimage%2Fsvg%2Bxml%2C%253Csvg%2520xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%2520viewBox%3D'0%25200%2520100%2520100'%253E%253Crect%2520width%3D'100'%2520height%3D'100'%2520rx%3D'22'%2520fill%3D'%2523111827'%2F%253E%253Cpath%2520d%3D'M30%252068V32h40v36M30%252056h40'%2520stroke%3D'white'%2520stroke-width%3D'6'%2520stroke-linecap%3D'round'%2520fill%3D'none'%2F%253E%253C%2Fsvg%253E%22%2C%22sizes%22%3A%22192x192%22%2C%22type%22%3A%22image%2Fsvg%2Bxml%22%7D%5D%7D" />
+
+  <!-- Inline SVG App Icon -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23111827'/%3E%3Cpath d='M30 68V32h40v36M30 56h40' stroke='white' stroke-width='6' stroke-linecap='round' fill='none'/%3E%3C/svg%3E" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23111827'/%3E%3Cpath d='M30 68V32h40v36M30 56h40' stroke='white' stroke-width='6' stroke-linecap='round' fill='none'/%3E%3C/svg%3E" />
+
+  <!-- Chart.js via CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+
+  <style>
+    /* =========================================
+       Minimalist Design System & Theme Tokens
+       ========================================= */
+    :root {
+      --bg: #F9FAFB;
+      --surface: #FFFFFF;
+      --surface-subtle: #F3F4F6;
+      --text: #111827;
+      --text-muted: #6B7280;
+      --text-subtle: #9CA3AF;
+      --border: #E5E7EB;
+      --border-strong: #D1D5DB;
+      --accent: #1F2937;
+      --accent-hover: #111827;
+      --accent-text: #FFFFFF;
+      --danger: #DC2626;
+      --danger-bg: #FEF2F2;
+      --danger-border: #FECACA;
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    html.dark {
+      --bg: #0B0F17;
+      --surface: #111827;
+      --surface-subtle: #1F2937;
+      --text: #F9FAFB;
+      --text-muted: #9CA3AF;
+      --text-subtle: #6B7280;
+      --border: #1F2937;
+      --border-strong: #374151;
+      --accent: #F9FAFB;
+      --accent-hover: #E5E7EB;
+      --accent-text: #111827;
+      --danger: #F87171;
+      --danger-bg: rgba(220, 38, 38, 0.12);
+      --danger-border: rgba(220, 38, 38, 0.3);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      font-family: var(--font-sans);
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overscroll-behavior-y: none;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    /* Typography Helpers */
+    .tabular { font-variant-numeric: tabular-nums; }
+    .truncate { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* Layout */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background-color: rgba(249, 250, 251, 0.88);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+    }
+    html.dark header {
+      background-color: rgba(11, 15, 23, 0.88);
+    }
+    .header-inner {
+      max-width: 640px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      background-color: var(--accent);
+      color: var(--accent-text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 13px;
+      letter-spacing: -0.02em;
+    }
+    .brand-title {
+      font-size: 15px;
+      font-weight: 650;
+      letter-spacing: -0.02em;
+      color: var(--text);
+    }
+    .brand-subtitle {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    main {
+      flex: 1;
+      width: 100%;
+      max-width: 640px;
+      margin: 0 auto;
+      padding: 16px 16px calc(env(safe-area-inset-bottom, 0px) + 88px);
+    }
+
+    /* Views & Transitions */
+    .view { display: none; }
+    .view.active {
+      display: block;
+      animation: fadeUp 0.18s ease-out;
+    }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Cards & Surfaces */
+    .card {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 16px;
+    }
+    .stack { display: flex; flex-direction: column; gap: 14px; }
+    .stack-sm { display: flex; flex-direction: column; gap: 8px; }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .row-start { display: flex; align-items: center; gap: 10px; }
+
+    /* Grids */
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+
+    /* KPI Box */
+    .kpi-label {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--text-muted);
+      letter-spacing: 0.01em;
+    }
+    .kpi-value {
+      font-size: 22px;
+      font-weight: 650;
+      letter-spacing: -0.025em;
+      color: var(--text);
+      margin-top: 4px;
+    }
+    .kpi-sub {
+      font-size: 11px;
+      color: var(--text-subtle);
+      margin-top: 2px;
+    }
+
+    /* Buttons */
+    button, .btn {
+      font-family: inherit;
+      cursor: pointer;
+      border: none;
+      background: transparent;
+      color: inherit;
+      transition: background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease, transform 0.1s ease;
+    }
+    button:active { transform: scale(0.98); }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background-color: var(--accent);
+      color: var(--accent-text);
+      font-size: 13px;
+      font-weight: 550;
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+    }
+    .btn-primary:hover { background-color: var(--accent-hover); }
+
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background-color: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      font-size: 13px;
+      font-weight: 500;
+      padding: 9px 14px;
+      border-radius: var(--radius-sm);
+    }
+    .btn-secondary:hover { background-color: var(--surface-subtle); border-color: var(--border-strong); }
+
+    .btn-danger {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background-color: var(--danger-bg);
+      color: var(--danger);
+      border: 1px solid var(--danger-border);
+      font-size: 13px;
+      font-weight: 500;
+      padding: 9px 14px;
+      border-radius: var(--radius-sm);
+    }
+
+    .btn-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background-color: var(--surface);
+      color: var(--text);
+    }
+    .btn-icon:hover { background-color: var(--surface-subtle); }
+
+    .btn-ghost-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 30px;
+      height: 30px;
+      border-radius: 6px;
+      color: var(--text-subtle);
+    }
+    .btn-ghost-icon:hover { color: var(--danger); background-color: var(--danger-bg); }
+
+    .btn-sm { padding: 6px 10px; font-size: 12px; }
+    .btn-full { width: 100%; }
+
+    /* Segmented Controls */
+    .segmented {
+      display: inline-flex;
+      background-color: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 2px;
+      gap: 2px;
+    }
+    .segmented button {
+      font-size: 11px;
+      font-weight: 550;
+      padding: 5px 10px;
+      border-radius: 6px;
+      color: var(--text-muted);
+    }
+    .segmented button.active {
+      background-color: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    /* Section Headings */
+    .section-title {
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: var(--text);
+    }
+    .section-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    /* Course List Item */
+    .course-card {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+    .course-card:hover { border-color: var(--border-strong); }
+    .course-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .course-meta {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 550;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background-color: var(--surface-subtle);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    /* Progress Bar (Overview Course Breakdown) */
+    .bar-track {
+      width: 100%;
+      height: 6px;
+      background-color: var(--surface-subtle);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 6px;
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.3s ease;
+    }
+
+    /* History / Log Row */
+    .log-item {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .log-item:last-child { border-bottom: none; padding-bottom: 0; }
+    .log-item:first-child { padding-top: 4px; }
+
+    /* Charts */
+    .chart-box {
+      position: relative;
+      height: 200px;
+      width: 100%;
+      margin-top: 12px;
+    }
+
+    /* Bottom Navigation */
+    nav.bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 30;
+      background-color: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    html.dark nav.bottom-nav {
+      background-color: rgba(17, 24, 39, 0.92);
+    }
+    .nav-inner {
+      max-width: 640px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      height: 58px;
+    }
+    .nav-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      color: var(--text-subtle);
+      font-size: 10px;
+      font-weight: 500;
+    }
+    .nav-btn.active {
+      color: var(--text);
+      font-weight: 600;
+    }
+    .nav-btn svg { width: 19px; height: 19px; stroke-width: 1.75; }
+
+    /* Forms & Inputs */
+    label.field-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-muted);
+      margin-bottom: 5px;
+    }
+    input[type="text"],
+    input[type="number"],
+    input[type="date"],
+    select,
+    textarea {
+      width: 100%;
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 14px;
+      padding: 9px 11px;
+      border-radius: var(--radius-sm);
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--accent);
+    }
+    textarea { resize: none; }
+
+    /* Color Picker Dots */
+    .color-picker {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 4px;
+    }
+    .color-swatch {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      cursor: pointer;
+      border: 2px solid transparent;
+      transition: transform 0.1s ease;
+    }
+    .color-swatch.selected {
+      border-color: var(--text);
+      transform: scale(1.12);
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background-color: rgba(17, 24, 39, 0.45);
+      backdrop-filter: blur(2px);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 0;
+    }
+    .modal-backdrop.open { display: flex; }
+    @media (min-width: 600px) {
+      .modal-backdrop { align-items: center; padding: 16px; }
+    }
+    .modal-sheet {
+      width: 100%;
+      max-width: 480px;
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px 16px 0 0;
+      padding: 20px;
+      max-height: 90vh;
+      overflow-y: auto;
+      animation: slideUp 0.2s ease-out;
+    }
+    @media (min-width: 600px) {
+      .modal-sheet { border-radius: 16px; }
+    }
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Timer Display */
+    .timer-clock {
+      font-size: 52px;
+      font-weight: 600;
+      letter-spacing: -0.03em;
+      text-align: center;
+      color: var(--text);
+      padding: 28px 0 12px;
+    }
+
+    /* Toggle Switch */
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 42px;
+      height: 24px;
+    }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background-color: var(--border-strong);
+      border-radius: 999px;
+      transition: 0.2s;
+    }
+    .slider::before {
+      position: absolute;
+      content: "";
+      height: 18px;
+      width: 18px;
+      left: 3px;
+      bottom: 3px;
+      background-color: #FFFFFF;
+      border-radius: 50%;
+      transition: 0.2s;
+    }
+    input:checked + .slider { background-color: #1F2937; }
+    html.dark input:checked + .slider { background-color: #4F46E5; }
+    input:checked + .slider::before { transform: translateX(18px); }
+
+    /* Toast */
+    #toast {
+      position: fixed;
+      top: 66px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-8px);
+      z-index: 60;
+      background-color: var(--text);
+      color: var(--bg);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 8px 14px;
+      border-radius: 999px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    .empty-state {
+      text-align: center;
+      padding: 28px 16px;
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+    .timer-dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background-color: #10B981;
+      margin-right: 5px;
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <!-- Minimal Top Header -->
+  <header>
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-mark">S</div>
+        <div>
+          <div class="brand-title">StudyFlow</div>
+          <div class="brand-subtitle" id="header-subtitle">Overview</div>
+        </div>
+      </div>
+
+      <div class="row-start">
+        <button id="header-timer-pill" class="pill hidden" onclick="switchTab('timer')">
+          <span class="timer-dot"></span>
+          <span id="header-timer-text" class="tabular">00:00</span>
+        </button>
+        <button class="btn-icon" onclick="openLogModal('session')" title="Log Entry" aria-label="Log Entry">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main>
+
+    <!-- =====================================
+         TAB 1: OVERVIEW
+         ===================================== -->
+    <section id="view-overview" class="view active">
+      <div class="stack">
+        <!-- Quick Action Header -->
+        <div class="row">
+          <div>
+            <h1 class="section-title" style="font-size: 17px;">Dashboard</h1>
+            <p class="section-sub">Your academic progress at a glance</p>
+          </div>
+          <button class="btn-primary btn-sm" onclick="openLogModal('session')">+ Log Entry</button>
+        </div>
+
+        <!-- 2x2 Minimal KPI Grid -->
+        <div class="grid-2">
+          <div class="card">
+            <div class="kpi-label">Total Study Time</div>
+            <div class="kpi-value tabular" id="kpi-total-time">0h 0m</div>
+            <div class="kpi-sub" id="kpi-week-time">0m last 7 days</div>
+          </div>
+          <div class="card">
+            <div class="kpi-label">Active Courses</div>
+            <div class="kpi-value tabular" id="kpi-course-count">0</div>
+            <div class="kpi-sub" id="kpi-total-cfu">0 credits total</div>
+          </div>
+          <div class="card">
+            <div class="kpi-label">Avg. Mock Grade</div>
+            <div class="kpi-value tabular" id="kpi-avg-grade">—</div>
+            <div class="kpi-sub" id="kpi-test-count">0 mock tests</div>
+          </div>
+          <div class="card">
+            <div class="kpi-label">Study Streak</div>
+            <div class="kpi-value tabular" id="kpi-streak">0 days</div>
+            <div class="kpi-sub" id="kpi-streak-sub">Log today to start</div>
+          </div>
+        </div>
+
+        <!-- Overall Study Trend Chart -->
+        <div class="card">
+          <div class="row">
+            <div>
+              <div class="section-title">Study Hours</div>
+              <div class="section-sub">Daily focus duration</div>
+            </div>
+            <div class="segmented">
+              <button id="overview-range-7" class="active" onclick="setOverviewRange(7)">7d</button>
+              <button id="overview-range-30" onclick="setOverviewRange(30)">30d</button>
+            </div>
+          </div>
+          <div class="chart-box">
+            <canvas id="overviewStudyChart"></canvas>
+          </div>
+        </div>
+
+        <!-- Hours per Course Breakdown -->
+        <div class="card">
+          <div class="row" style="margin-bottom: 10px;">
+            <div>
+              <div class="section-title">Time by Course</div>
+              <div class="section-sub">Tap a course to open its view</div>
+            </div>
+            <button class="btn-secondary btn-sm" onclick="switchTab('courses')">All Courses</button>
+          </div>
+          <div id="overview-course-breakdown" class="stack-sm"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================
+         TAB 2: COURSES LIST
+         ===================================== -->
+    <section id="view-courses" class="view">
+      <div class="stack">
+        <div class="row">
+          <div>
+            <h1 class="section-title" style="font-size: 17px;">Courses</h1>
+            <p class="section-sub">Select a course to view charts & logs</p>
+          </div>
+          <button class="btn-primary btn-sm" onclick="openCourseModal()">+ Add Course</button>
+        </div>
+
+        <div id="courses-list" class="stack-sm"></div>
+      </div>
+    </section>
+
+    <!-- =====================================
+         SUB-VIEW: DEDICATED COURSE DETAIL VIEW
+         ===================================== -->
+    <section id="view-course-detail" class="view">
+      <div class="stack">
+        <!-- Back & Delete Header -->
+        <div class="row">
+          <button class="btn-secondary btn-sm" onclick="switchTab('courses')">← Back to Courses</button>
+          <button class="btn-danger btn-sm" onclick="confirmDeleteCourse(activeCourseId)">Remove Course</button>
+        </div>
+
+        <!-- Course Header Card -->
+        <div class="card">
+          <div class="row-start">
+            <span id="detail-course-dot" class="course-dot" style="width: 11px; height: 11px;"></span>
+            <div>
+              <h1 id="detail-course-name" class="section-title" style="font-size: 18px;">Course Name</h1>
+              <p id="detail-course-meta" class="section-sub">Code • Credits</p>
+            </div>
+          </div>
+
+          <div class="grid-3" style="margin-top: 14px;">
+            <button class="btn-secondary btn-sm" onclick="openLogModal('session', activeCourseId)">+ Session</button>
+            <button class="btn-secondary btn-sm" onclick="openLogModal('test', activeCourseId)">+ Mock Test</button>
+            <button class="btn-primary btn-sm" onclick="startTimerForCourse(activeCourseId)">Start Timer</button>
+          </div>
+        </div>
+
+        <!-- Course-Specific KPIs -->
+        <div class="grid-2">
+          <div class="card">
+            <div class="kpi-label">Total Hours</div>
+            <div class="kpi-value tabular" id="detail-total-time">0h 0m</div>
+            <div class="kpi-sub" id="detail-session-count">0 sessions</div>
+          </div>
+          <div class="card">
+            <div class="kpi-label">Average Grade</div>
+            <div class="kpi-value tabular" id="detail-avg-grade">—</div>
+            <div class="kpi-sub" id="detail-target-grade">Target: —</div>
+          </div>
+        </div>
+
+        <!-- Course Grade Progression Line Chart -->
+        <div class="card">
+          <div class="row">
+            <div>
+              <div class="section-title">Grade Progression</div>
+              <div class="section-sub">Mock test scores over time (%)</div>
+            </div>
+            <span class="pill" id="detail-test-count-pill">0 tests</span>
+          </div>
+          <div id="detail-grade-chart-wrap" class="chart-box">
+            <canvas id="courseGradeChart"></canvas>
+          </div>
+          <div id="detail-grade-empty" class="empty-state hidden">No mock tests logged for this course yet.</div>
+        </div>
+
+        <!-- Course Study Time Trend Bar Chart -->
+        <div class="card">
+          <div>
+            <div class="section-title">Study Time Trend</div>
+            <div class="section-sub">Minutes logged over the last 14 days</div>
+          </div>
+          <div class="chart-box">
+            <canvas id="courseStudyChart"></canvas>
+          </div>
+        </div>
+
+        <!-- Course Chronological History -->
+        <div class="card">
+          <div class="row" style="margin-bottom: 6px;">
+            <div class="section-title">Course History</div>
+            <span class="section-sub" id="detail-history-count">0 entries</span>
+          </div>
+          <div id="detail-history-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================
+         TAB 3: LIVE TIMER
+         ===================================== -->
+    <section id="view-timer" class="view">
+      <div class="stack">
+        <div>
+          <h1 class="section-title" style="font-size: 17px;">Study Timer</h1>
+          <p class="section-sub">Track a live session and save it directly to a course</p>
+        </div>
+
+        <div class="card" style="padding: 24px 20px;">
+          <div id="timer-display" class="timer-clock tabular">00:00:00</div>
+          <p id="timer-status" style="text-align: center; font-size: 12px; color: var(--text-muted); margin-bottom: 24px;">Ready to focus</p>
+
+          <div style="margin-bottom: 16px;">
+            <label class="field-label" for="timer-course-select">Active Course</label>
+            <select id="timer-course-select"></select>
+          </div>
+
+          <div class="grid-2" style="margin-bottom: 10px;">
+            <button id="btn-timer-toggle" class="btn-primary" onclick="toggleTimer()">Start</button>
+            <button class="btn-secondary" onclick="resetTimer()">Reset</button>
+          </div>
+
+          <button class="btn-secondary btn-full" onclick="saveTimerSession()">Stop &amp; Save Session</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================
+         TAB 4: SETTINGS
+         ===================================== -->
+    <section id="view-settings" class="view">
+      <div class="stack">
+        <div>
+          <h1 class="section-title" style="font-size: 17px;">Settings</h1>
+          <p class="section-sub">Preferences, theme, and local data backups</p>
+        </div>
+
+        <!-- Appearance & Scale -->
+        <div class="card stack-sm">
+          <div class="row" style="padding: 4px 0;">
+            <div>
+              <div class="section-title">Dark Mode</div>
+              <div class="section-sub">Minimalist dark slate interface</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="toggle-dark-mode" onchange="toggleDarkMode(this.checked)" />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div style="border-top: 1px solid var(--border); padding-top: 12px; margin-top: 4px;">
+            <label class="field-label" for="setting-default-scale">Default Grading Scale</label>
+            <select id="setting-default-scale" onchange="updateDefaultScale(this.value)">
+              <option value="30">/30 (Italian University Scale)</option>
+              <option value="100">/100 (Percentage)</option>
+              <option value="10">/10 (Point Scale)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Data Portability -->
+        <div class="card stack-sm">
+          <div class="section-title" style="margin-bottom: 2px;">Data &amp; Backup</div>
+          <p class="section-sub" style="margin-bottom: 6px;">Everything is stored privately in your browser's localStorage.</p>
+
+          <button class="btn-secondary btn-full" style="justify-content: space-between;" onclick="exportData()">
+            <span>Export Backup (JSON)</span>
+            <span class="section-sub">↓</span>
+          </button>
+
+          <label class="btn-secondary btn-full" style="justify-content: space-between; cursor: pointer;">
+            <span>Import Backup (JSON)</span>
+            <span class="section-sub">↑</span>
+            <input type="file" accept=".json,application/json" onchange="importData(event)" class="hidden" />
+          </label>
+
+          <button class="btn-secondary btn-full" style="justify-content: space-between;" onclick="loadSampleData()">
+            <span>Load Sample University Data</span>
+            <span class="pill">Demo</span>
+          </button>
+
+          <button class="btn-danger btn-full" style="margin-top: 4px;" onclick="confirmClearAllData()">
+            Clear All Data
+          </button>
+        </div>
+
+        <p style="text-align: center; font-size: 11px; color: var(--text-subtle); padding: 8px 0;">
+          StudyFlow Minimalist PWA • 100% Local &amp; Private
+        </p>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Minimal Fixed Bottom Navigation -->
+  <nav class="bottom-nav">
+    <div class="nav-inner">
+      <button class="nav-btn active" data-tab="overview" onclick="switchTab('overview')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+        <span>Overview</span>
+      </button>
+      <button class="nav-btn" data-tab="courses" onclick="switchTab('courses')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+        <span>Courses</span>
+      </button>
+      <button class="nav-btn" data-tab="timer" onclick="switchTab('timer')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M9 2h6"/></svg>
+        <span>Timer</span>
+      </button>
+      <button class="nav-btn" data-tab="settings" onclick="switchTab('settings')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span>Settings</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- =====================================
+       MODAL: ADD COURSE
+       ===================================== -->
+  <div id="modal-course" class="modal-backdrop" onclick="if(event.target===this) closeCourseModal()">
+    <div class="modal-sheet">
+      <div class="row" style="margin-bottom: 14px;">
+        <h2 class="section-title" style="font-size: 16px;">Add Course</h2>
+        <button class="btn-ghost-icon" onclick="closeCourseModal()" aria-label="Close">✕</button>
+      </div>
+
+      <form onsubmit="handleAddCourse(event)" class="stack-sm">
+        <div>
+          <label class="field-label" for="course-name">Course Name *</label>
+          <input type="text" id="course-name" required placeholder="e.g., Linear Algebra" />
+        </div>
+
+        <div class="grid-2">
+          <div>
+            <label class="field-label" for="course-code">Course Code</label>
+            <input type="text" id="course-code" placeholder="e.g., MATH101" />
+          </div>
+          <div>
+            <label class="field-label" for="course-credits">Credits / CFU</label>
+            <input type="number" id="course-credits" min="0" max="60" placeholder="e.g., 9" />
+          </div>
+        </div>
+
+        <div>
+          <label class="field-label" for="course-target">Target Grade (optional)</label>
+          <input type="text" id="course-target" placeholder="e.g., 28/30 or 90%" />
+        </div>
+
+        <div>
+          <label class="field-label">Color Dot</label>
+          <div id="course-color-picker" class="color-picker"></div>
+        </div>
+
+        <button type="submit" class="btn-primary btn-full" style="margin-top: 8px;">Create Course</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- =====================================
+       MODAL: LOG SESSION / MOCK TEST
+       ===================================== -->
+  <div id="modal-log" class="modal-backdrop" onclick="if(event.target===this) closeLogModal()">
+    <div class="modal-sheet">
+      <div class="row" style="margin-bottom: 12px;">
+        <h2 class="section-title" style="font-size: 16px;">Log Entry</h2>
+        <button class="btn-ghost-icon" onclick="closeLogModal()" aria-label="Close">✕</button>
+      </div>
+
+      <div class="segmented" style="display: grid; grid-template-columns: 1fr 1fr; width: 100%; margin-bottom: 14px;">
+        <button id="log-tab-session" class="active" onclick="setLogModalMode('session')">Study Session</button>
+        <button id="log-tab-test" onclick="setLogModalMode('test')">Mock Test Grade</button>
+      </div>
+
+      <!-- Study Session Form -->
+      <form id="form-session" onsubmit="handleSaveSession(event)" class="stack-sm">
+        <div>
+          <label class="field-label" for="session-course">Course *</label>
+          <select id="session-course" required></select>
+        </div>
+        <div class="grid-2">
+          <div>
+            <label class="field-label" for="session-hours">Hours</label>
+            <input type="number" id="session-hours" min="0" max="24" value="1" />
+          </div>
+          <div>
+            <label class="field-label" for="session-minutes">Minutes</label>
+            <input type="number" id="session-minutes" min="0" max="59" value="0" />
+          </div>
+        </div>
+        <div>
+          <label class="field-label" for="session-date">Date</label>
+          <input type="date" id="session-date" required />
+        </div>
+        <div>
+          <label class="field-label" for="session-note">Note (optional)</label>
+          <textarea id="session-note" rows="2" placeholder="Chapters covered, exercises..."></textarea>
+        </div>
+        <button type="submit" class="btn-primary btn-full" style="margin-top: 6px;">Save Session</button>
+      </form>
+
+      <!-- Mock Test Form -->
+      <form id="form-test" onsubmit="handleSaveTest(event)" class="stack-sm hidden">
+        <div>
+          <label class="field-label" for="test-course">Course *</label>
+          <select id="test-course" required></select>
+        </div>
+        <div>
+          <label class="field-label" for="test-title">Title (optional)</label>
+          <input type="text" id="test-title" placeholder="e.g., Midterm Mock #1" />
+        </div>
+        <div class="grid-2">
+          <div>
+            <label class="field-label" for="test-score">Score / Grade *</label>
+            <input type="number" step="0.01" id="test-score" required placeholder="27" />
+          </div>
+          <div>
+            <label class="field-label" for="test-max">Max Scale *</label>
+            <input type="number" step="0.01" id="test-max" required value="30" />
+          </div>
+        </div>
+        <div>
+          <label class="field-label" for="test-date">Date</label>
+          <input type="date" id="test-date" required />
+        </div>
+        <div>
+          <label class="field-label" for="test-note">Note (optional)</label>
+          <textarea id="test-note" rows="2" placeholder="Topics to review..."></textarea>
+        </div>
+        <button type="submit" class="btn-primary btn-full" style="margin-top: 6px;">Save Mock Test</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- =====================================
+       MODAL: CONFIRMATION
+       ===================================== -->
+  <div id="modal-confirm" class="modal-backdrop" onclick="if(event.target===this) closeConfirmModal()">
+    <div class="modal-sheet" style="max-width: 340px;">
+      <h3 id="confirm-title" class="section-title" style="font-size: 16px; margin-bottom: 6px;">Confirm</h3>
+      <p id="confirm-msg" class="section-sub" style="font-size: 13px; margin-bottom: 18px; line-height: 1.5;"></p>
+      <div class="grid-2">
+        <button class="btn-secondary" onclick="closeConfirmModal()">Cancel</button>
+        <button id="confirm-ok-btn" class="btn-danger">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Minimal Toast -->
+  <div id="toast">Saved</div>
+
+  <script>
+    /* =========================================
+       State & Persistence
+       ========================================= */
+    const STORAGE_KEY = 'studyflow_minimal_v2';
+    const COURSE_COLORS = ['#374151', '#4F46E5', '#0D9488', '#D97706', '#2563EB', '#BE123C', '#7C3AED', '#4D7C0F'];
+
+    let state = {
+      settings: { darkMode: false, defaultScale: 30 },
+      courses: [],  // { id, name, code, credits, target, color, createdAt }
+      sessions: [], // { id, courseId, durationMinutes, date, note, createdAt }
+      tests: []     // { id, courseId, title, score, maxScore, percentage, date, note, createdAt }
+    };
+
+    let currentTab = 'overview';
+    let activeCourseId = null;
+    let overviewRange = 7;
+    let selectedCourseColor = COURSE_COLORS[1];
+
+    // Chart instances
+    let overviewChart = null;
+    let courseGradeChart = null;
+    let courseStudyChart = null;
+
+    // Timer state
+    let timerSeconds = 0;
+    let timerRunning = false;
+    let timerInterval = null;
+
+    // Confirm callback
+    let confirmAction = null;
+
+    /* =========================================
+       Bootstrapping
+       ========================================= */
+    document.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      applyTheme();
+      setTodayInputs();
+      renderColorPicker();
+      renderAll();
+    });
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state.settings = Object.assign({ darkMode: false, defaultScale: 30 }, parsed.settings || {});
+          state.courses = Array.isArray(parsed.courses) ? parsed.courses : [];
+          state.sessions = Array.isArray(parsed.sessions) ? parsed.sessions : [];
+          state.tests = Array.isArray(parsed.tests) ? parsed.tests : [];
+        }
+      } catch (e) {
+        console.error('Could not load state', e);
+      }
+      document.getElementById('toggle-dark-mode').checked = !!state.settings.darkMode;
+      document.getElementById('setting-default-scale').value = String(state.settings.defaultScale || 30);
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        showToast('Storage error');
+      }
+    }
+
+    function applyTheme() {
+      document.documentElement.classList.toggle('dark', !!state.settings.darkMode);
+      document.getElementById('meta-theme-color').setAttribute('content', state.settings.darkMode ? '#0B0F17' : '#F9FAFB');
+    }
+
+    function toggleDarkMode(isDark) {
+      state.settings.darkMode = isDark;
+      saveState();
+      applyTheme();
+      renderCharts();
+    }
+
+    function updateDefaultScale(val) {
+      state.settings.defaultScale = Number(val) || 30;
+      saveState();
+      showToast(`Default scale set to /${state.settings.defaultScale}`);
+    }
+
+    /* =========================================
+       Helpers
+       ========================================= */
+    function todayISO() {
+      const d = new Date();
+      return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().split('T')[0];
+    }
+
+    function setTodayInputs() {
+      const t = todayISO();
+      document.getElementById('session-date').value = t;
+      document.getElementById('test-date').value = t;
+    }
+
+    function formatDuration(mins) {
+      const h = Math.floor(mins / 60);
+      const m = mins % 60;
+      if (h === 0) return `${m}m`;
+      if (m === 0) return `${h}h`;
+      return `${h}h ${m}m`;
+    }
+
+    function formatDate(iso) {
+      if (!iso) return '';
+      const [y, m, d] = iso.split('-').map(Number);
+      return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+    }
+
+    function getCourseById(id) {
+      return state.courses.find(c => c.id === id);
+    }
+
+    function calculateStreak() {
+      const dates = new Set(state.sessions.map(s => s.date));
+      if (dates.size === 0) return 0;
+      let cursor = new Date();
+      cursor = new Date(cursor.getTime() - cursor.getTimezoneOffset() * 60000);
+      if (!dates.has(cursor.toISOString().split('T')[0])) {
+        cursor.setDate(cursor.getDate() - 1);
+        if (!dates.has(cursor.toISOString().split('T')[0])) return 0;
+      }
+      let streak = 0;
+      while (dates.has(cursor.toISOString().split('T')[0])) {
+        streak++;
+        cursor.setDate(cursor.getDate() - 1);
+      }
+      return streak;
+    }
+
+    /* =========================================
+       Navigation
+       ========================================= */
+    function switchTab(tab) {
+      currentTab = tab;
+      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+      document.getElementById(`view-${tab}`).classList.add('active');
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.getAttribute('data-tab') === tab);
+      });
+
+      const titles = {
+        overview: 'Overview',
+        courses: 'Courses',
+        'course-detail': getCourseById(activeCourseId)?.name || 'Course Detail',
+        timer: 'Timer',
+        settings: 'Settings'
+      };
+      document.getElementById('header-subtitle').textContent = titles[tab] || 'StudyFlow';
+
+      if (tab === 'overview') renderOverview();
+      if (tab === 'courses') renderCoursesList();
+      if (tab === 'course-detail') renderCourseDetail();
+      if (tab === 'timer') populateCourseSelects();
+    }
+
+    function openCourseDetail(courseId) {
+      activeCourseId = courseId;
+      switchTab('course-detail');
+    }
+
+    /* =========================================
+       Rendering
+       ========================================= */
+    function renderAll() {
+      populateCourseSelects();
+      renderOverview();
+      renderCoursesList();
+      if (currentTab === 'course-detail' && activeCourseId) {
+        if (getCourseById(activeCourseId)) renderCourseDetail();
+        else switchTab('courses');
+      }
+    }
+
+    function populateCourseSelects(preselectId) {
+      const options = state.courses.length > 0
+        ? state.courses.map(c => `<option value="${c.id}">${escapeHtml(c.name)}${c.code ? ` (${escapeHtml(c.code)})` : ''}</option>`).join('')
+        : `<option value="">No courses yet — add one first</option>`;
+
+      ['session-course', 'test-course', 'timer-course-select'].forEach(id => {
+        const el = document.getElementById(id);
+        const prev = el.value;
+        el.innerHTML = options;
+        if (preselectId && getCourseById(preselectId)) el.value = preselectId;
+        else if (prev && getCourseById(prev)) el.value = prev;
+      });
+    }
+
+    function renderOverview() {
+      const totalMins = state.sessions.reduce((sum, s) => sum + s.durationMinutes, 0);
+      document.getElementById('kpi-total-time').textContent = `${Math.floor(totalMins / 60)}h ${totalMins % 60}m`;
+
+      const now = new Date();
+      const weekAgo = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6);
+      const weekMins = state.sessions
+        .filter(s => new Date(s.date + 'T00:00:00') >= weekAgo)
+        .reduce((sum, s) => sum + s.durationMinutes, 0);
+      document.getElementById('kpi-week-time').textContent = `${formatDuration(weekMins)} last 7 days`;
+
+      document.getElementById('kpi-course-count').textContent = state.courses.length;
+      const totalCredits = state.courses.reduce((sum, c) => sum + (Number(c.credits) || 0), 0);
+      document.getElementById('kpi-total-cfu').textContent = `${totalCredits} credits total`;
+
+      if (state.tests.length > 0) {
+        const avgPct = state.tests.reduce((sum, t) => sum + t.percentage, 0) / state.tests.length;
+        document.getElementById('kpi-avg-grade').textContent = `${avgPct.toFixed(1)}%`;
+      } else {
+        document.getElementById('kpi-avg-grade').textContent = '—';
+      }
+      document.getElementById('kpi-test-count').textContent = `${state.tests.length} mock test${state.tests.length === 1 ? '' : 's'}`;
+
+      const streak = calculateStreak();
+      document.getElementById('kpi-streak').textContent = `${streak} day${streak === 1 ? '' : 's'}`;
+      document.getElementById('kpi-streak-sub').textContent = streak > 0 ? 'Active streak' : 'Log today to start';
+
+      // Breakdown per course
+      const wrap = document.getElementById('overview-course-breakdown');
+      if (state.courses.length === 0) {
+        wrap.innerHTML = `<div class="empty-state" style="padding: 16px;">No courses added yet. Go to <strong>Courses</strong> to create your first one.</div>`;
+      } else {
+        const maxMins = Math.max(1, ...state.courses.map(c =>
+          state.sessions.filter(s => s.courseId === c.id).reduce((a, b) => a + b.durationMinutes, 0)
+        ));
+        wrap.innerHTML = state.courses.map(c => {
+          const mins = state.sessions.filter(s => s.courseId === c.id).reduce((a, b) => a + b.durationMinutes, 0);
+          const pct = Math.round((mins / maxMins) * 100);
+          return `
+            <div style="cursor:pointer; padding: 4px 0;" onclick="openCourseDetail('${c.id}')">
+              <div class="row" style="font-size: 13px;">
+                <span class="row-start" style="min-width:0;">
+                  <span class="course-dot" style="background:${c.color}"></span>
+                  <span class="truncate" style="font-weight:500;">${escapeHtml(c.name)}</span>
+                </span>
+                <span class="tabular" style="font-size:12px; color:var(--text-muted); flex-shrink:0;">${formatDuration(mins)}</span>
+              </div>
+              <div class="bar-track">
+                <div class="bar-fill" style="width:${mins > 0 ? Math.max(pct, 4) : 0}%; background:${c.color};"></div>
+              </div>
+            </div>`;
+        }).join('');
+      }
+
+      renderOverviewChart();
+    }
+
+    function renderCoursesList() {
+      const container = document.getElementById('courses-list');
+      if (state.courses.length === 0) {
+        container.innerHTML = `
+          <div class="card empty-state">
+            <p style="margin-bottom: 12px;">You haven't added any university courses yet.</p>
+            <button class="btn-primary btn-sm" onclick="openCourseModal()">+ Add First Course</button>
+          </div>`;
+        return;
+      }
+
+      container.innerHTML = state.courses.map(c => {
+        const cSessions = state.sessions.filter(s => s.courseId === c.id);
+        const cTests = state.tests.filter(t => t.courseId === c.id);
+        const mins = cSessions.reduce((a, s) => a + s.durationMinutes, 0);
+        const avgPct = cTests.length ? (cTests.reduce((a, t) => a + t.percentage, 0) / cTests.length).toFixed(0) + '%' : 'No grades';
+
+        return `
+          <div class="course-card" onclick="openCourseDetail('${c.id}')">
+            <div class="row-start" style="min-width:0; flex:1;">
+              <span class="course-dot" style="background:${c.color}; width:10px; height:10px;"></span>
+              <div style="min-width:0;">
+                <div class="truncate" style="font-size:14px; font-weight:600;">${escapeHtml(c.name)}</div>
+                <div class="course-meta truncate">
+                  ${c.code ? escapeHtml(c.code) + ' · ' : ''}${c.credits ? c.credits + ' CFU · ' : ''}${formatDuration(mins)} · ${avgPct}
+                </div>
+              </div>
+            </div>
+            <div class="row-start" style="gap:6px; flex-shrink:0;">
+              <button class="btn-ghost-icon" title="Remove course" onclick="event.stopPropagation(); confirmDeleteCourse('${c.id}')">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+              </button>
+              <span style="color:var(--text-subtle); font-size:14px;">›</span>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    function renderCourseDetail() {
+      const course = getCourseById(activeCourseId);
+      if (!course) return;
+
+      document.getElementById('detail-course-dot').style.background = course.color;
+      document.getElementById('detail-course-name').textContent = course.name;
+      const metaParts = [];
+      if (course.code) metaParts.push(course.code);
+      if (course.credits) metaParts.push(`${course.credits} credits`);
+      document.getElementById('detail-course-meta').textContent = metaParts.join(' · ') || 'University Course';
+
+      const cSessions = state.sessions.filter(s => s.courseId === course.id);
+      const cTests = state.tests.filter(t => t.courseId === course.id);
+      const totalMins = cSessions.reduce((a, s) => a + s.durationMinutes, 0);
+
+      document.getElementById('detail-total-time').textContent = `${Math.floor(totalMins / 60)}h ${totalMins % 60}m`;
+      document.getElementById('detail-session-count').textContent = `${cSessions.length} session${cSessions.length === 1 ? '' : 's'}`;
+
+      if (cTests.length > 0) {
+        const avg = cTests.reduce((a, t) => a + t.percentage, 0) / cTests.length;
+        document.getElementById('detail-avg-grade').textContent = `${avg.toFixed(1)}%`;
+      } else {
+        document.getElementById('detail-avg-grade').textContent = '—';
+      }
+      document.getElementById('detail-target-grade').textContent = course.target ? `Target: ${course.target}` : 'No target set';
+      document.getElementById('detail-test-count-pill').textContent = `${cTests.length} test${cTests.length === 1 ? '' : 's'}`;
+
+      // Combined Chronological History
+      const combined = [
+        ...cSessions.map(s => ({ ...s, kind: 'session' })),
+        ...cTests.map(t => ({ ...t, kind: 'test' }))
+      ].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
+
+      document.getElementById('detail-history-count').textContent = `${combined.length} entr${combined.length === 1 ? 'y' : 'ies'}`;
+      const listEl = document.getElementById('detail-history-list');
+
+      if (combined.length === 0) {
+        listEl.innerHTML = `<div class="empty-state">No sessions or mock tests recorded for this course yet.</div>`;
+      } else {
+        listEl.innerHTML = combined.map(item => {
+          if (item.kind === 'session') {
+            return `
+              <div class="log-item">
+                <div style="min-width:0; flex:1;">
+                  <div class="row-start" style="gap:8px;">
+                    <span style="font-size:13px; font-weight:600;">Study Session</span>
+                    <span class="pill tabular">${formatDuration(item.durationMinutes)}</span>
+                  </div>
+                  <div class="section-sub" style="margin-top:2px;">${formatDate(item.date)}${item.note ? ' · ' + escapeHtml(item.note) : ''}</div>
+                </div>
+                <button class="btn-ghost-icon" onclick="deleteLogItem('session', '${item.id}')" title="Delete">✕</button>
+              </div>`;
+          } else {
+            return `
+              <div class="log-item">
+                <div style="min-width:0; flex:1;">
+                  <div class="row-start" style="gap:8px;">
+                    <span style="font-size:13px; font-weight:600;">${escapeHtml(item.title || 'Mock Test')}</span>
+                    <span class="pill tabular">${item.score}/${item.maxScore} (${item.percentage}%)</span>
+                  </div>
+                  <div class="section-sub" style="margin-top:2px;">${formatDate(item.date)}${item.note ? ' · ' + escapeHtml(item.note) : ''}</div>
+                </div>
+                <button class="btn-ghost-icon" onclick="deleteLogItem('test', '${item.id}')" title="Delete">✕</button>
+              </div>`;
+          }
+        }).join('');
+      }
+
+      renderCourseCharts(course, cSessions, cTests);
+    }
+
+    /* =========================================
+       Charts (Chart.js Minimalist Styling)
+       ========================================= */
+    function chartColors() {
+      const dark = state.settings.darkMode;
+      return {
+        text: dark ? '#9CA3AF' : '#6B7280',
+        grid: dark ? 'rgba(255,255,255,0.06)' : 'rgba(17,24,39,0.06)',
+        bar: dark ? '#E5E7EB' : '#1F2937',
+        tooltipBg: dark ? '#1F2937' : '#111827'
+      };
+    }
+
+    function setOverviewRange(days) {
+      overviewRange = days;
+      document.getElementById('overview-range-7').classList.toggle('active', days === 7);
+      document.getElementById('overview-range-30').classList.toggle('active', days === 30);
+      renderOverviewChart();
+    }
+
+    function renderCharts() {
+      renderOverviewChart();
+      if (currentTab === 'course-detail' && activeCourseId) renderCourseDetail();
+    }
+
+    function renderOverviewChart() {
+      const c = chartColors();
+      const labels = [];
+      const data = [];
+      const now = new Date();
+      for (let i = overviewRange - 1; i >= 0; i--) {
+        const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+        const iso = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().split('T')[0];
+        labels.push(overviewRange === 7 ? d.toLocaleDateString(undefined, { weekday: 'short' }) : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }));
+        const mins = state.sessions.filter(s => s.date === iso).reduce((a, b) => a + b.durationMinutes, 0);
+        data.push(Math.round((mins / 60) * 100) / 100);
+      }
+
+      if (overviewChart) overviewChart.destroy();
+      overviewChart = new Chart(document.getElementById('overviewStudyChart'), {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [{
+            data,
+            backgroundColor: c.bar,
+            borderRadius: 4,
+            maxBarThickness: 22
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: c.tooltipBg,
+              callbacks: { label: ctx => ` ${ctx.parsed.y}h` }
+            }
+          },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: c.text, font: { size: 10 }, maxTicksLimit: 8 } },
+            y: { beginAtZero: true, grid: { color: c.grid }, ticks: { color: c.text, font: { size: 10 }, callback: v => v + 'h' } }
+          }
+        }
+      });
+    }
+
+    function renderCourseCharts(course, cSessions, cTests) {
+      const c = chartColors();
+      const sortedTests = [...cTests].sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt);
+
+      const gradeWrap = document.getElementById('detail-grade-chart-wrap');
+      const gradeEmpty = document.getElementById('detail-grade-empty');
+
+      if (courseGradeChart) courseGradeChart.destroy();
+      if (sortedTests.length === 0) {
+        gradeWrap.classList.add('hidden');
+        gradeEmpty.classList.remove('hidden');
+      } else {
+        gradeWrap.classList.remove('hidden');
+        gradeEmpty.classList.add('hidden');
+        courseGradeChart = new Chart(document.getElementById('courseGradeChart'), {
+          type: 'line',
+          data: {
+            labels: sortedTests.map(t => formatDate(t.date)),
+            datasets: [{
+              data: sortedTests.map(t => t.percentage),
+              borderColor: course.color,
+              backgroundColor: course.color + '1A',
+              fill: true,
+              tension: 0.3,
+              borderWidth: 2,
+              pointRadius: 3.5,
+              pointBackgroundColor: course.color
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                backgroundColor: c.tooltipBg,
+                callbacks: {
+                  title: items => sortedTests[items[0].dataIndex].title || 'Mock Test',
+                  label: ctx => {
+                    const t = sortedTests[ctx.dataIndex];
+                    return ` ${t.score}/${t.maxScore} (${t.percentage}%)`;
+                  }
+                }
+              }
+            },
+            scales: {
+              x: { grid: { display: false }, ticks: { color: c.text, font: { size: 10 } } },
+              y: { min: 0, max: 100, grid: { color: c.grid }, ticks: { color: c.text, font: { size: 10 }, callback: v => v + '%' } }
+            }
+          }
+        });
+      }
+
+      // Course Study Time Bar Chart (14 days)
+      const labels = [];
+      const data = [];
+      const now = new Date();
+      for (let i = 13; i >= 0; i--) {
+        const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+        const iso = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().split('T')[0];
+        labels.push(d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }));
+        data.push(cSessions.filter(s => s.date === iso).reduce((a, b) => a + b.durationMinutes, 0));
+      }
+
+      if (courseStudyChart) courseStudyChart.destroy();
+      courseStudyChart = new Chart(document.getElementById('courseStudyChart'), {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [{
+            data,
+            backgroundColor: course.color,
+            borderRadius: 4,
+            maxBarThickness: 18
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: c.tooltipBg,
+              callbacks: { label: ctx => ` ${formatDuration(ctx.parsed.y)}` }
+            }
+          },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: c.text, font: { size: 10 }, maxTicksLimit: 7 } },
+            y: { beginAtZero: true, grid: { color: c.grid }, ticks: { color: c.text, font: { size: 10 } } }
+          }
+        }
+      });
+    }
+
+    /* =========================================
+       Course Management
+       ========================================= */
+    function renderColorPicker() {
+      document.getElementById('course-color-picker').innerHTML = COURSE_COLORS.map(col =>
+        `<span class="color-swatch ${col === selectedCourseColor ? 'selected' : ''}" style="background:${col}" onclick="selectCourseColor('${col}')"></span>`
+      ).join('');
+    }
+
+    function selectCourseColor(col) {
+      selectedCourseColor = col;
+      renderColorPicker();
+    }
+
+    function openCourseModal() {
+      document.getElementById('modal-course').classList.add('open');
+    }
+
+    function closeCourseModal() {
+      document.getElementById('modal-course').classList.remove('open');
+    }
+
+    function handleAddCourse(e) {
+      e.preventDefault();
+      const name = document.getElementById('course-name').value.trim();
+      if (!name) return;
+
+      const newCourse = {
+        id: 'c_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        name,
+        code: document.getElementById('course-code').value.trim(),
+        credits: document.getElementById('course-credits').value ? Number(document.getElementById('course-credits').value) : '',
+        target: document.getElementById('course-target').value.trim(),
+        color: selectedCourseColor,
+        createdAt: Date.now()
+      };
+
+      state.courses.push(newCourse);
+      saveState();
+      e.target.reset();
+      closeCourseModal();
+      renderAll();
+      showToast(`Added "${name}"`);
+    }
+
+    function confirmDeleteCourse(courseId) {
+      const course = getCourseById(courseId);
+      if (!course) return;
+      openConfirm(
+        `Remove "${course.name}"?`,
+        'This will also delete all study sessions and mock test grades linked to this course.',
+        () => {
+          state.courses = state.courses.filter(c => c.id !== courseId);
+          state.sessions = state.sessions.filter(s => s.courseId !== courseId);
+          state.tests = state.tests.filter(t => t.courseId !== courseId);
+          saveState();
+          if (currentTab === 'course-detail' && activeCourseId === courseId) {
+            activeCourseId = null;
+            switchTab('courses');
+          } else {
+            renderAll();
+          }
+          showToast('Course removed');
+        }
+      );
+    }
+
+    /* =========================================
+       Log Session / Mock Test Modal
+       ========================================= */
+    function openLogModal(mode = 'session', courseId = null) {
+      if (state.courses.length === 0) {
+        openCourseModal();
+        showToast('Add a course first');
+        return;
+      }
+      populateCourseSelects(courseId || (currentTab === 'course-detail' ? activeCourseId : null));
+      document.getElementById('test-max').value = state.settings.defaultScale || 30;
+      setLogModalMode(mode);
+      document.getElementById('modal-log').classList.add('open');
+    }
+
+    function closeLogModal() {
+      document.getElementById('modal-log').classList.remove('open');
+    }
+
+    function setLogModalMode(mode) {
+      const isSession = mode === 'session';
+      document.getElementById('log-tab-session').classList.toggle('active', isSession);
+      document.getElementById('log-tab-test').classList.toggle('active', !isSession);
+      document.getElementById('form-session').classList.toggle('hidden', !isSession);
+      document.getElementById('form-test').classList.toggle('hidden', isSession);
+    }
+
+    function handleSaveSession(e) {
+      e.preventDefault();
+      const courseId = document.getElementById('session-course').value;
+      const hrs = parseInt(document.getElementById('session-hours').value, 10) || 0;
+      const mins = parseInt(document.getElementById('session-minutes').value, 10) || 0;
+      const durationMinutes = hrs * 60 + mins;
+      if (!courseId || durationMinutes <= 0) return showToast('Enter a valid duration');
+
+      state.sessions.push({
+        id: 's_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        courseId,
+        durationMinutes,
+        date: document.getElementById('session-date').value || todayISO(),
+        note: document.getElementById('session-note').value.trim(),
+        createdAt: Date.now()
+      });
+
+      saveState();
+      e.target.reset();
+      document.getElementById('session-hours').value = 1;
+      document.getElementById('session-minutes').value = 0;
+      setTodayInputs();
+      closeLogModal();
+      renderAll();
+      showToast(`Logged ${formatDuration(durationMinutes)}`);
+    }
+
+    function handleSaveTest(e) {
+      e.preventDefault();
+      const courseId = document.getElementById('test-course').value;
+      const score = parseFloat(document.getElementById('test-score').value);
+      const maxScore = parseFloat(document.getElementById('test-max').value);
+      if (!courseId || isNaN(score) || isNaN(maxScore) || maxScore <= 0) return showToast('Enter valid grade');
+
+      const percentage = Math.round(((score / maxScore) * 100) * 10) / 10;
+      state.tests.push({
+        id: 't_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        courseId,
+        title: document.getElementById('test-title').value.trim(),
+        score,
+        maxScore,
+        percentage,
+        date: document.getElementById('test-date').value || todayISO(),
+        note: document.getElementById('test-note').value.trim(),
+        createdAt: Date.now()
+      });
+
+      saveState();
+      e.target.reset();
+      document.getElementById('test-max').value = state.settings.defaultScale || 30;
+      setTodayInputs();
+      closeLogModal();
+      renderAll();
+      showToast(`Saved grade: ${score}/${maxScore}`);
+    }
+
+    function deleteLogItem(kind, id) {
+      if (kind === 'session') state.sessions = state.sessions.filter(s => s.id !== id);
+      else state.tests = state.tests.filter(t => t.id !== id);
+      saveState();
+      renderAll();
+      showToast('Entry removed');
+    }
+
+    /* =========================================
+       Live Study Timer
+       ========================================= */
+    function formatTimer(sec) {
+      const h = String(Math.floor(sec / 3600)).padStart(2, '0');
+      const m = String(Math.floor((sec % 3600) / 60)).padStart(2, '0');
+      const s = String(sec % 60).padStart(2, '0');
+      return `${h}:${m}:${s}`;
+    }
+
+    function updateTimerUI() {
+      const str = formatTimer(timerSeconds);
+      document.getElementById('timer-display').textContent = str;
+      document.getElementById('btn-timer-toggle').textContent = timerRunning ? 'Pause' : 'Start';
+      document.getElementById('timer-status').textContent = timerRunning ? 'Focus session running...' : timerSeconds > 0 ? 'Paused' : 'Ready to focus';
+
+      const pill = document.getElementById('header-timer-pill');
+      if (timerRunning || timerSeconds > 0) {
+        pill.classList.remove('hidden');
+        document.getElementById('header-timer-text').textContent = str.replace(/^00:/, '');
+      } else {
+        pill.classList.add('hidden');
+      }
+    }
+
+    function toggleTimer() {
+      if (timerRunning) {
+        clearInterval(timerInterval);
+        timerRunning = false;
+      } else {
+        timerRunning = true;
+        timerInterval = setInterval(() => { timerSeconds++; updateTimerUI(); }, 1000);
+      }
+      updateTimerUI();
+    }
+
+    function resetTimer() {
+      clearInterval(timerInterval);
+      timerRunning = false;
+      timerSeconds = 0;
+      updateTimerUI();
+    }
+
+    function startTimerForCourse(courseId) {
+      switchTab('timer');
+      populateCourseSelects(courseId);
+      if (!timerRunning) toggleTimer();
+    }
+
+    function saveTimerSession() {
+      if (timerSeconds < 10) return showToast('Run timer for at least 10 seconds');
+      const courseId = document.getElementById('timer-course-select').value;
+      if (!courseId) return showToast('Add a course first');
+
+      const mins = Math.max(1, Math.round(timerSeconds / 60));
+      state.sessions.push({
+        id: 's_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        courseId,
+        durationMinutes: mins,
+        date: todayISO(),
+        note: `Timer session (${formatTimer(timerSeconds)})`,
+        createdAt: Date.now()
+      });
+
+      saveState();
+      resetTimer();
+      renderAll();
+      showToast(`Saved ${formatDuration(mins)}`);
+    }
+
+    /* =========================================
+       Confirm Modal
+       ========================================= */
+    function openConfirm(title, msg, onOk) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-msg').textContent = msg;
+      confirmAction = onOk;
+      document.getElementById('confirm-ok-btn').onclick = () => {
+        if (confirmAction) confirmAction();
+        closeConfirmModal();
+      };
+      document.getElementById('modal-confirm').classList.add('open');
+    }
+
+    function closeConfirmModal() {
+      document.getElementById('modal-confirm').classList.remove('open');
+      confirmAction = null;
+    }
+
+    /* =========================================
+       Settings: Export / Import / Sample / Clear
+       ========================================= */
+    function exportData() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `studyflow-backup-${todayISO()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Backup exported');
+    }
+
+    function importData(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (!Array.isArray(parsed.courses) || !Array.isArray(parsed.sessions) || !Array.isArray(parsed.tests)) {
+            throw new Error('Invalid');
+          }
+          state = Object.assign({ settings: { darkMode: false, defaultScale: 30 } }, parsed);
+          saveState();
+          applyTheme();
+          renderAll();
+          showToast('Backup imported');
+        } catch {
+          showToast('Invalid JSON backup');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    }
+
+    function loadSampleData() {
+      const daysAgo = n => {
+        const d = new Date();
+        d.setDate(d.getDate() - n);
+        return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().split('T')[0];
+      };
+
+      state.courses = [
+        { id: 'c_math', name: 'Linear Algebra', code: 'MATH101', credits: 9, target: '28/30', color: '#374151', createdAt: 1 },
+        { id: 'c_cs', name: 'Data Structures', code: 'CS202', credits: 12, target: '30/30', color: '#4F46E5', createdAt: 2 },
+        { id: 'c_phys', name: 'Physics II', code: 'PHYS104', credits: 6, target: '26/30', color: '#0D9488', createdAt: 3 }
+      ];
+
+      state.sessions = [
+        { id: 's1', courseId: 'c_cs', durationMinutes: 95, date: daysAgo(0), note: 'Graph traversal exercises', createdAt: 10 },
+        { id: 's2', courseId: 'c_math', durationMinutes: 60, date: daysAgo(0), note: 'Eigenvalues & eigenvectors', createdAt: 11 },
+        { id: 's3', courseId: 'c_phys', durationMinutes: 80, date: daysAgo(1), note: 'Maxwell equations review', createdAt: 12 },
+        { id: 's4', courseId: 'c_cs', durationMinutes: 70, date: daysAgo(2), note: 'Dynamic programming memoization', createdAt: 13 },
+        { id: 's5', courseId: 'c_math', durationMinutes: 110, date: daysAgo(4), note: 'Past exam sheet 2024', createdAt: 14 },
+        { id: 's6', courseId: 'c_phys', durationMinutes: 50, date: daysAgo(5), note: 'Optics summary notes', createdAt: 15 }
+      ];
+
+      state.tests = [
+        { id: 't1', courseId: 'c_math', title: 'Mock Midterm #1', score: 22, maxScore: 30, percentage: 73.3, date: daysAgo(12), note: 'Review determinants', createdAt: 20 },
+        { id: 't2', courseId: 'c_math', title: 'Mock Midterm #2', score: 26, maxScore: 30, percentage: 86.7, date: daysAgo(5), note: 'Much better pacing', createdAt: 21 },
+        { id: 't3', courseId: 'c_cs', title: 'Trees & Heaps Quiz', score: 25, maxScore: 30, percentage: 83.3, date: daysAgo(8), note: 'Heapify complexity', createdAt: 22 },
+        { id: 't4', courseId: 'c_cs', title: 'Full Mock Exam', score: 28, maxScore: 30, percentage: 93.3, date: daysAgo(1), note: 'Strong on algorithms', createdAt: 23 },
+        { id: 't5', courseId: 'c_phys', title: 'Electromagnetism Mock', score: 21, maxScore: 30, percentage: 70.0, date: daysAgo(3), note: 'Re-read Gauss law', createdAt: 24 }
+      ];
+
+      saveState();
+      renderAll();
+      showToast('Sample university data loaded');
+    }
+
+    function confirmClearAllData() {
+      openConfirm(
+        'Clear all data?',
+        'This will permanently delete every course, study session, and mock test grade on this device.',
+        () => {
+          state.courses = [];
+          state.sessions = [];
+          state.tests = [];
+          saveState();
+          renderAll();
+          showToast('All data cleared');
+        }
+      );
+    }
+  </script>
+</body>
+</html>
