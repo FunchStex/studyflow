@@ -1026,6 +1026,7 @@
        State & Persistence
        ========================================= */
     const STORAGE_KEY = 'studyflow_minimal_v2';
+    const TIMER_STORAGE_KEY = 'studyflow_active_timer_v1';
     const COURSE_COLORS = ['#374151', '#4F46E5', '#0D9488', '#D97706', '#2563EB', '#BE123C', '#7C3AED', '#4D7C0F'];
 
     let state = {
@@ -1045,9 +1046,13 @@
     let courseGradeChart = null;
     let courseStudyChart = null;
 
-    // Timer state
-    let timerSeconds = 0;
-    let timerRunning = false;
+    // Timer state (wall-clock timestamp based)
+    let timerState = {
+      running: false,
+      startedAt: null,
+      accumulatedMs: 0,
+      courseId: null
+    };
     let timerInterval = null;
 
     // Confirm callback
@@ -1062,6 +1067,7 @@
       setTodayInputs();
       renderColorPicker();
       renderAll();
+      initTimerRecovery();
     });
 
     function loadState() {
@@ -1193,7 +1199,7 @@
       if (tab === 'overview') renderOverview();
       if (tab === 'courses') renderCoursesList();
       if (tab === 'course-detail') renderCourseDetail();
-      if (tab === 'timer') populateCourseSelects();
+      if (tab === 'timer') populateCourseSelects(timerState.courseId);
     }
 
     function openCourseDetail(courseId) {
@@ -1715,8 +1721,39 @@
     }
 
     /* =========================================
-       Live Study Timer
+       Live Study Timer (Wall-Clock + Persistence)
        ========================================= */
+    function loadTimerState() {
+      try {
+        const raw = localStorage.getItem(TIMER_STORAGE_KEY);
+        if (!raw) return { running: false, startedAt: null, accumulatedMs: 0, courseId: null };
+        const parsed = JSON.parse(raw);
+        return {
+          running: Boolean(parsed.running),
+          startedAt: typeof parsed.startedAt === 'number' ? parsed.startedAt : null,
+          accumulatedMs: typeof parsed.accumulatedMs === 'number' ? parsed.accumulatedMs : 0,
+          courseId: parsed.courseId || null
+        };
+      } catch {
+        return { running: false, startedAt: null, accumulatedMs: 0, courseId: null };
+      }
+    }
+
+    function saveTimerState() {
+      try {
+        localStorage.setItem(TIMER_STORAGE_KEY, JSON.stringify(timerState));
+      } catch {
+        // Ignore storage errors
+      }
+    }
+
+    function getTimerElapsedMs(now = Date.now()) {
+      if (timerState.running && typeof timerState.startedAt === 'number') {
+        return timerState.accumulatedMs + Math.max(0, now - timerState.startedAt);
+      }
+      return timerState.accumulatedMs;
+    }
+
     function formatTimer(sec) {
       const h = String(Math.floor(sec / 3600)).padStart(2, '0');
       const m = String(Math.floor((sec % 3600) / 60)).padStart(2, '0');
@@ -1725,13 +1762,18 @@
     }
 
     function updateTimerUI() {
-      const str = formatTimer(timerSeconds);
+      const totalSeconds = Math.floor(getTimerElapsedMs() / 1000);
+      const str = formatTimer(totalSeconds);
       document.getElementById('timer-display').textContent = str;
-      document.getElementById('btn-timer-toggle').textContent = timerRunning ? 'Pause' : 'Start';
-      document.getElementById('timer-status').textContent = timerRunning ? 'Focus session running...' : timerSeconds > 0 ? 'Paused' : 'Ready to focus';
+      document.getElementById('btn-timer-toggle').textContent = timerState.running ? 'Pause' : 'Start';
+      document.getElementById('timer-status').textContent = timerState.running
+        ? 'Focus session running...'
+        : totalSeconds > 0
+          ? 'Paused'
+          : 'Ready to focus';
 
       const pill = document.getElementById('header-timer-pill');
-      if (timerRunning || timerSeconds > 0) {
+      if (timerState.running || totalSeconds > 0) {
         pill.classList.remove('hidden');
         document.getElementById('header-timer-text').textContent = str.replace(/^00:/, '');
       } else {
@@ -1739,42 +1781,71 @@
       }
     }
 
-    function toggleTimer() {
-      if (timerRunning) {
+    function syncTimerLoop() {
+      if (timerInterval !== null) {
         clearInterval(timerInterval);
-        timerRunning = false;
-      } else {
-        timerRunning = true;
-        timerInterval = setInterval(() => { timerSeconds++; updateTimerUI(); }, 1000);
+        timerInterval = null;
       }
       updateTimerUI();
+      if (timerState.running) {
+        timerInterval = setInterval(updateTimerUI, 250);
+      }
+    }
+
+    function toggleTimer() {
+      const selectEl = document.getElementById('timer-course-select');
+      if (timerState.running) {
+        timerState = {
+          running: false,
+          startedAt: null,
+          accumulatedMs: getTimerElapsedMs(),
+          courseId: selectEl.value || timerState.courseId
+        };
+      } else {
+        timerState = {
+          running: true,
+          startedAt: Date.now(),
+          accumulatedMs: timerState.accumulatedMs,
+          courseId: selectEl.value || timerState.courseId
+        };
+      }
+      saveTimerState();
+      syncTimerLoop();
     }
 
     function resetTimer() {
-      clearInterval(timerInterval);
-      timerRunning = false;
-      timerSeconds = 0;
-      updateTimerUI();
+      const selectEl = document.getElementById('timer-course-select');
+      timerState = {
+        running: false,
+        startedAt: null,
+        accumulatedMs: 0,
+        courseId: selectEl.value || null
+      };
+      saveTimerState();
+      syncTimerLoop();
     }
 
     function startTimerForCourse(courseId) {
       switchTab('timer');
       populateCourseSelects(courseId);
-      if (!timerRunning) toggleTimer();
+      timerState.courseId = courseId;
+      saveTimerState();
+      if (!timerState.running) toggleTimer();
     }
 
     function saveTimerSession() {
-      if (timerSeconds < 10) return showToast('Run timer for at least 10 seconds');
+      const elapsedSeconds = Math.floor(getTimerElapsedMs() / 1000);
+      if (elapsedSeconds < 10) return showToast('Run timer for at least 10 seconds');
       const courseId = document.getElementById('timer-course-select').value;
       if (!courseId) return showToast('Add a course first');
 
-      const mins = Math.max(1, Math.round(timerSeconds / 60));
+      const mins = Math.max(1, Math.round(elapsedSeconds / 60));
       state.sessions.push({
         id: 's_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
         courseId,
         durationMinutes: mins,
         date: todayISO(),
-        note: `Timer session (${formatTimer(timerSeconds)})`,
+        note: `Timer session (${formatTimer(elapsedSeconds)})`,
         createdAt: Date.now()
       });
 
@@ -1782,6 +1853,31 @@
       resetTimer();
       renderAll();
       showToast(`Saved ${formatDuration(mins)}`);
+    }
+
+    function initTimerRecovery() {
+      timerState = loadTimerState();
+      if (timerState.courseId) {
+        populateCourseSelects(timerState.courseId);
+      }
+
+      const recover = () => {
+        timerState = loadTimerState();
+        if (timerState.courseId && getCourseById(timerState.courseId)) {
+          document.getElementById('timer-course-select').value = timerState.courseId;
+        }
+        syncTimerLoop();
+      };
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') recover();
+      });
+      window.addEventListener('focus', recover);
+      window.addEventListener('pagehide', () => {
+        if (timerState.running) saveTimerState();
+      });
+
+      syncTimerLoop();
     }
 
     /* =========================================
