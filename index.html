@@ -23,6 +23,9 @@
   <!-- Chart.js via CDN -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
 
+  <!-- Manifest -->
+  <link rel="manifest" href="./manifest.json" />
+  
   <style>
     /* =========================================
        Minimalist Design System & Theme Tokens
@@ -1068,6 +1071,13 @@
       renderColorPicker();
       renderAll();
       initTimerRecovery();
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./sw.js').catch((err) => {
+            console.warn('Service worker registration failed:', err);
+          });
+        });
+      }
     });
 
     function loadState() {
