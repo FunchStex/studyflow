@@ -11,21 +11,19 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="StudyFlow" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="description" content="Minimalist university study session and mock test tracker with local persistence." />
+  <meta name="description" content="Minimalist university study session and mock test tracker with local persistence and optional cloud sync." />
 
-  <!-- Inline Web App Manifest Data URI -->
-  <link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22StudyFlow%22%2C%22short_name%22%3A%22StudyFlow%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23F9FAFB%22%2C%22theme_color%22%3A%22%23111827%22%2C%22icons%22%3A%5B%7B%22src%22%3A%22data%3Aimage%2Fsvg%2Bxml%2C%253Csvg%2520xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%2520viewBox%3D'0%25200%2520100%2520100'%253E%253Crect%2520width%3D'100'%2520height%3D'100'%2520rx%3D'22'%2520fill%3D'%2523111827'%2F%253E%253Cpath%2520d%3D'M30%252068V32h40v36M30%252056h40'%2520stroke%3D'white'%2520stroke-width%3D'6'%2520stroke-linecap%3D'round'%2520fill%3D'none'%2F%253E%253C%2Fsvg%253E%22%2C%22sizes%22%3A%22192x192%22%2C%22type%22%3A%22image%2Fsvg%2Bxml%22%7D%5D%7D" />
+  <!-- External Web App Manifest (for GitHub Pages PWA) -->
+  <link rel="manifest" href="./manifest.json" />
 
   <!-- Inline SVG App Icon -->
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23111827'/%3E%3Cpath d='M30 68V32h40v36M30 56h40' stroke='white' stroke-width='6' stroke-linecap='round' fill='none'/%3E%3C/svg%3E" />
   <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23111827'/%3E%3Cpath d='M30 68V32h40v36M30 56h40' stroke='white' stroke-width='6' stroke-linecap='round' fill='none'/%3E%3C/svg%3E" />
 
-  <!-- Chart.js via CDN -->
+  <!-- Chart.js & Supabase SDK via CDN -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
-  <!-- Manifest -->
-  <link rel="manifest" href="./manifest.json" />
-  
   <style>
     /* =========================================
        Minimalist Design System & Theme Tokens
@@ -427,6 +425,8 @@
       margin-bottom: 5px;
     }
     input[type="text"],
+    input[type="email"],
+    input[type="password"],
     input[type="number"],
     input[type="date"],
     select,
@@ -808,7 +808,7 @@
       <div class="stack">
         <div>
           <h1 class="section-title" style="font-size: 17px;">Settings</h1>
-          <p class="section-sub">Preferences, theme, and local data backups</p>
+          <p class="section-sub">Preferences, theme, cloud sync, and backups</p>
         </div>
 
         <!-- Appearance & Scale -->
@@ -834,10 +834,40 @@
           </div>
         </div>
 
+        <!-- Cloud Sync (Supabase) -->
+        <div class="card stack-sm" id="cloud-sync-card">
+          <div class="row">
+            <div>
+              <div class="section-title">Cloud Sync</div>
+              <div class="section-sub" id="sync-status-text">Not signed in — local only</div>
+            </div>
+            <span class="pill" id="sync-badge">Offline</span>
+          </div>
+
+          <!-- Shown when signed out -->
+          <div id="auth-form" class="stack-sm" style="margin-top: 4px;">
+            <input type="email" id="auth-email" placeholder="Email address" autocomplete="email" />
+            <input type="password" id="auth-password" placeholder="Password (min 6 chars)" autocomplete="current-password" />
+            <div class="grid-2">
+              <button class="btn-primary btn-sm" onclick="handleSignIn()">Sign In</button>
+              <button class="btn-secondary btn-sm" onclick="handleSignUp()">Create Account</button>
+            </div>
+          </div>
+
+          <!-- Shown when signed in -->
+          <div id="auth-signed-in" class="stack-sm hidden" style="margin-top: 4px;">
+            <div class="section-sub" id="auth-user-email"></div>
+            <div class="grid-2">
+              <button class="btn-secondary btn-sm" onclick="syncNow()">Sync Now</button>
+              <button class="btn-danger btn-sm" onclick="handleSignOut()">Sign Out</button>
+            </div>
+          </div>
+        </div>
+
         <!-- Data Portability -->
         <div class="card stack-sm">
           <div class="section-title" style="margin-bottom: 2px;">Data &amp; Backup</div>
-          <p class="section-sub" style="margin-bottom: 6px;">Everything is stored privately in your browser's localStorage.</p>
+          <p class="section-sub" style="margin-bottom: 6px;">Everything is stored privately in your browser's localStorage and synced when signed in.</p>
 
           <button class="btn-secondary btn-full" style="justify-content: space-between;" onclick="exportData()">
             <span>Export Backup (JSON)</span>
@@ -1032,6 +1062,18 @@
     const TIMER_STORAGE_KEY = 'studyflow_active_timer_v1';
     const COURSE_COLORS = ['#374151', '#4F46E5', '#0D9488', '#D97706', '#2563EB', '#BE123C', '#7C3AED', '#4D7C0F'];
 
+    /* =========================================
+       Supabase Cloud Sync Config
+       ========================================= */
+    const SUPABASE_URL = 'https://YOUR_PROJECT_ID.supabase.co';
+    const SUPABASE_KEY = 'YOUR_PUBLISHABLE_OR_ANON_KEY';
+    const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+      auth: { persistSession: true }
+    });
+
+    let currentUser = null;
+    let cloudSyncTimer = null;
+
     let state = {
       settings: { darkMode: false, defaultScale: 30 },
       courses: [],  // { id, name, code, credits, target, color, createdAt }
@@ -1071,6 +1113,8 @@
       renderColorPicker();
       renderAll();
       initTimerRecovery();
+      initAuth();
+
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {
           navigator.serviceWorker.register('./sw.js').catch((err) => {
@@ -1103,6 +1147,15 @@
       } catch (e) {
         showToast('Storage error');
       }
+
+      // Debounced background sync to Supabase if logged in
+      if (currentUser) {
+        clearTimeout(cloudSyncTimer);
+        setSyncUI('Syncing...', true);
+        cloudSyncTimer = setTimeout(() => {
+          pushStateToCloud();
+        }, 600);
+      }
     }
 
     function applyTheme() {
@@ -1121,6 +1174,139 @@
       state.settings.defaultScale = Number(val) || 30;
       saveState();
       showToast(`Default scale set to /${state.settings.defaultScale}`);
+    }
+
+    /* =========================================
+       Supabase Auth & Sync Functions
+       ========================================= */
+    function setSyncUI(statusText, isOnline) {
+      const statusEl = document.getElementById('sync-status-text');
+      const badgeEl = document.getElementById('sync-badge');
+      if (statusEl) statusEl.textContent = statusText;
+      if (badgeEl) badgeEl.textContent = isOnline ? 'Synced' : 'Offline';
+    }
+
+    function updateAuthUI() {
+      const formEl = document.getElementById('auth-form');
+      const signedInEl = document.getElementById('auth-signed-in');
+      const emailEl = document.getElementById('auth-user-email');
+
+      if (currentUser) {
+        formEl.classList.add('hidden');
+        signedInEl.classList.remove('hidden');
+        emailEl.textContent = `Signed in as ${currentUser.email}`;
+        setSyncUI('Cloud sync active', true);
+      } else {
+        formEl.classList.remove('hidden');
+        signedInEl.classList.add('hidden');
+        emailEl.textContent = '';
+        setSyncUI('Not signed in — local only', false);
+      }
+    }
+
+    async function initAuth() {
+      try {
+        const { data: { session } } = await supabaseClient.auth.getSession();
+        currentUser = session?.user || null;
+        updateAuthUI();
+
+        if (currentUser) {
+          await pullStateFromCloud();
+        }
+
+        supabaseClient.auth.onAuthStateChange(async (_event, session) => {
+          currentUser = session?.user || null;
+          updateAuthUI();
+          if (currentUser) {
+            await pullStateFromCloud();
+          }
+        });
+      } catch (err) {
+        console.warn('Supabase auth init skipped:', err);
+      }
+    }
+
+    async function handleSignIn() {
+      const email = document.getElementById('auth-email').value.trim();
+      const password = document.getElementById('auth-password').value;
+      if (!email || !password) return showToast('Enter email and password');
+
+      const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
+      if (error) return showToast(error.message);
+      showToast('Signed in');
+    }
+
+    async function handleSignUp() {
+      const email = document.getElementById('auth-email').value.trim();
+      const password = document.getElementById('auth-password').value;
+      if (!email || password.length < 6) return showToast('Use a valid email & 6+ char password');
+
+      const { error } = await supabaseClient.auth.signUp({ email, password });
+      if (error) return showToast(error.message);
+      showToast('Account created! Check email if confirmation is enabled.');
+    }
+
+    async function handleSignOut() {
+      await supabaseClient.auth.signOut();
+      currentUser = null;
+      updateAuthUI();
+      showToast('Signed out');
+    }
+
+    async function pushStateToCloud() {
+      if (!currentUser) return;
+      const { error } = await supabaseClient
+        .from('studyflow_data')
+        .upsert({
+          user_id: currentUser.id,
+          state,
+          updated_at: new Date().toISOString()
+        });
+
+      if (error) {
+        console.error('Sync push error:', error);
+        setSyncUI('Sync failed (will retry on save)', false);
+      } else {
+        setSyncUI('Cloud sync active', true);
+      }
+    }
+
+    async function pullStateFromCloud() {
+      if (!currentUser) return;
+      setSyncUI('Checking cloud...', true);
+
+      const { data, error } = await supabaseClient
+        .from('studyflow_data')
+        .select('state')
+        .eq('user_id', currentUser.id)
+        .maybeSingle();
+
+      if (error) {
+        console.error('Sync pull error:', error);
+        setSyncUI('Offline — using local data', false);
+        return;
+      }
+
+      if (data && data.state && Array.isArray(data.state.courses)) {
+        state.settings = Object.assign({ darkMode: false, defaultScale: 30 }, data.state.settings || {});
+        state.courses = data.state.courses || [];
+        state.sessions = data.state.sessions || [];
+        state.tests = data.state.tests || [];
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        document.getElementById('toggle-dark-mode').checked = !!state.settings.darkMode;
+        document.getElementById('setting-default-scale').value = String(state.settings.defaultScale || 30);
+        applyTheme();
+        renderAll();
+        setSyncUI('Synced from cloud', true);
+      } else {
+        await pushStateToCloud();
+      }
+    }
+
+    async function syncNow() {
+      if (!currentUser) return;
+      await pullStateFromCloud();
+      showToast('Sync complete');
     }
 
     /* =========================================
@@ -1271,7 +1457,6 @@
       document.getElementById('kpi-streak').textContent = `${streak} day${streak === 1 ? '' : 's'}`;
       document.getElementById('kpi-streak-sub').textContent = streak > 0 ? 'Active streak' : 'Log today to start';
 
-      // Breakdown per course
       const wrap = document.getElementById('overview-course-breakdown');
       if (state.courses.length === 0) {
         wrap.innerHTML = `<div class="empty-state" style="padding: 16px;">No courses added yet. Go to <strong>Courses</strong> to create your first one.</div>`;
@@ -1366,7 +1551,6 @@
       document.getElementById('detail-target-grade').textContent = course.target ? `Target: ${course.target}` : 'No target set';
       document.getElementById('detail-test-count-pill').textContent = `${cTests.length} test${cTests.length === 1 ? '' : 's'}`;
 
-      // Combined Chronological History
       const combined = [
         ...cSessions.map(s => ({ ...s, kind: 'session' })),
         ...cTests.map(t => ({ ...t, kind: 'test' }))
@@ -1531,7 +1715,6 @@
         });
       }
 
-      // Course Study Time Bar Chart (14 days)
       const labels = [];
       const data = [];
       const now = new Date();
